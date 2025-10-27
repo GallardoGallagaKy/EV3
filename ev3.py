@@ -11,9 +11,7 @@ from openpyxl.styles import Font, Alignment, Border, Side
 
 DB_FILE = "coworking.db"
 
-
 def inicializar_bd() -> None:
-    """Inicializa la base de datos y crea las tablas si no existen."""
     nueva = not os.path.exists(DB_FILE)
     try:
         with sqlite3.connect(DB_FILE) as conn:
@@ -42,17 +40,13 @@ def inicializar_bd() -> None:
         print("Error al inicializar la base de datos:", e)
         sys.exit(1)
 
-
 def mostrar_tabla(datos: list, encabezado: list) -> None:
-    """Muestra datos en formato tabular."""
     if datos:
         print(tabulate(datos, headers=encabezado, tablefmt="grid"))
     else:
         print("No hay datos para mostrar.")
 
-
 def leer_clientes() -> list:
-    """Lee y devuelve la lista de clientes registrados."""
     conn = sqlite3.connect(DB_FILE)
     cur = conn.cursor()
     cur.execute("SELECT clave, apellidos, nombre FROM CLIENTES ORDER BY apellidos, nombre")
@@ -60,9 +54,7 @@ def leer_clientes() -> list:
     conn.close()
     return filas
 
-
 def registrar_cliente() -> None:
-    """Registra un nuevo cliente."""
     nombre = input("Ingrese el nombre del cliente: ").strip()
     apellidos = input("Ingrese los apellidos del cliente: ").strip()
     if not nombre or not apellidos:
@@ -75,21 +67,20 @@ def registrar_cliente() -> None:
     conn.close()
     print("Cliente registrado correctamente.")
 
-
 def registrar_sala() -> None:
-    """Registra una nueva sala de coworking."""
     nombre_sala = input("Ingrese el nombre de la sala: ").strip()
     if not nombre_sala:
         print("Debe ingresar un nombre de sala.")
         return
-    try:
-        cupo = int(input("Ingrese el cupo máximo de la sala: ").strip())
-        if cupo <= 0:
-            print("El cupo debe ser mayor a 0.")
-            return
-    except ValueError:
-        print("Cupo inválido.")
-        return
+    while True:
+        try:
+            cupo = int(input("Ingrese el cupo máximo de la sala: ").strip())
+            if cupo <= 0:
+                print("El cupo debe ser mayor a 0.")
+                continue
+            break
+        except ValueError:
+            print("Cupo inválido.")
     conn = sqlite3.connect(DB_FILE)
     cur = conn.cursor()
     cur.execute("INSERT INTO SALAS (nombre_sala, cupo) VALUES (?, ?)", (nombre_sala, cupo))
@@ -97,9 +88,7 @@ def registrar_sala() -> None:
     conn.close()
     print("Sala registrada correctamente.")
 
-
 def fecha_input_valida() -> str:
-    """Solicita y valida una fecha de reservación."""
     while True:
         s = input("Ingrese la fecha de reservación (mm-dd-aaaa): ").strip()
         try:
@@ -110,8 +99,7 @@ def fecha_input_valida() -> str:
         if fecha.weekday() == 6:
             lunes = fecha + datetime.timedelta(days=1)
             propuesta = lunes.strftime("%m-%d-%Y")
-            print("No se permiten reservaciones en domingo.")
-            aceptar = input(f"¿Desea usar el lunes siguiente {propuesta}? (s/n): ").strip().lower()
+            aceptar = input(f"No se permiten reservaciones en domingo. ¿Desea usar el lunes siguiente {propuesta}? (s/n): ").strip().lower()
             if aceptar == "s":
                 fecha = lunes
             else:
@@ -122,18 +110,14 @@ def fecha_input_valida() -> str:
             continue
         return fecha.strftime("%m-%d-%Y")
 
-
 def generar_folio_unico(cur: sqlite3.Cursor) -> int:
-    """Genera un folio único aleatorio para una reservación."""
     while True:
         folio = random.randint(1000, 9999)
         cur.execute("SELECT 1 FROM RESERVACIONES WHERE folio = ?", (folio,))
         if not cur.fetchone():
             return folio
 
-
 def listar_salas_disponibles(fecha: str) -> list:
-    """Lista las salas disponibles para una fecha dada."""
     conn = sqlite3.connect(DB_FILE)
     cur = conn.cursor()
     cur.execute("SELECT clave_s, nombre_sala, cupo FROM SALAS")
@@ -148,9 +132,7 @@ def listar_salas_disponibles(fecha: str) -> list:
     conn.close()
     return disponibles
 
-
 def registrar_reservacion() -> None:
-    """Registra una nueva reservación cumpliendo todas las validaciones."""
     clientes = leer_clientes()
     if not clientes:
         print("No hay clientes registrados. Registre un cliente primero.")
@@ -165,11 +147,7 @@ def registrar_reservacion() -> None:
         except ValueError:
             print("Clave inválida.")
             continue
-        conn = sqlite3.connect(DB_FILE)
-        cur = conn.cursor()
-        cur.execute("SELECT clave FROM CLIENTES WHERE clave = ?", (clave,))
-        if not cur.fetchone():
-            conn.close()
+        if not any(clave == c[0] for c in clientes):
             print("Clave no encontrada.")
             mostrar_tabla(clientes, ["Clave", "Apellidos", "Nombre"])
             continue
@@ -200,7 +178,7 @@ def registrar_reservacion() -> None:
             continue
         break
     evento = input("Ingrese el nombre del evento: ").strip()
-    if not evento or not evento.strip():
+    if not evento:
         print("El nombre del evento no puede estar vacío.")
         return
     conn = sqlite3.connect(DB_FILE)
@@ -212,30 +190,23 @@ def registrar_reservacion() -> None:
     conn.close()
     print(f"Reservación registrada con folio: {folio}")
 
-
 def exportar_excel_con_formato(df: pd.DataFrame, nombre_archivo: str) -> None:
-    """Exporta un DataFrame a Excel aplicando formato visual."""
     df.to_excel(nombre_archivo, index=False)
     wb = load_workbook(nombre_archivo)
     ws = wb.active
     bold_font = Font(bold=True)
     thick_border = Border(bottom=Side(style="thick"))
     center = Alignment(horizontal="center", vertical="center")
-
     for cell in ws[1]:
         cell.font = bold_font
         cell.border = thick_border
         cell.alignment = center
-
     for row in ws.iter_rows(min_row=2):
         for cell in row:
             cell.alignment = center
-
     wb.save(nombre_archivo)
 
-
 def consultar_reservaciones() -> None:
-    """Consulta las reservaciones existentes en una fecha dada."""
     s = input("Ingrese la fecha (mm-dd-aaaa) o Enter para hoy: ").strip()
     if not s:
         fecha = datetime.datetime.now().strftime("%m-%d-%Y")
@@ -279,9 +250,7 @@ def consultar_reservaciones() -> None:
     else:
         print("Opción inválida.")
 
-
 def editar_evento() -> None:
-    """Permite editar el nombre de un evento dentro de un rango de fechas."""
     fi = input("Ingrese la fecha inicial (mm-dd-aaaa): ").strip()
     ff = input("Ingrese la fecha final (mm-dd-aaaa): ").strip()
     try:
@@ -300,8 +269,8 @@ def editar_evento() -> None:
         print("No hay reservaciones en ese rango.")
         conn.close()
         return
-    mostrar_tabla(reservas, ["Folio", "Fecha", "Evento"])
     while True:
+        mostrar_tabla(reservas, ["Folio", "Fecha", "Evento"])
         entrada = input("Ingrese el folio a editar o 'C' para cancelar: ").strip()
         if entrada.upper() == "C":
             conn.close()
@@ -314,25 +283,20 @@ def editar_evento() -> None:
         if folio not in [r[0] for r in reservas]:
             print("Folio fuera del rango.")
             continue
+        nuevo = input("Ingrese el nuevo nombre del evento: ").strip()
+        if not nuevo:
+            print("El nombre no puede estar vacío.")
+            continue
+        cur.execute("UPDATE RESERVACIONES SET evento = ? WHERE folio = ?", (nuevo, folio))
+        conn.commit()
+        print("Evento actualizado correctamente.")
         break
-    nuevo = input("Ingrese el nuevo nombre del evento: ").strip()
-    if not nuevo:
-        print("El nombre no puede estar vacío.")
-        conn.close()
-        return
-    cur.execute("UPDATE RESERVACIONES SET evento = ? WHERE folio = ?", (nuevo, folio))
-    conn.commit()
     conn.close()
-    print("Evento actualizado correctamente.")
-
 
 def confirmar_salida() -> bool:
-    """Confirma si el usuario desea salir del sistema."""
     return input("¿Confirma que desea salir? (s/n): ").strip().lower() == "s"
 
-
 def menu() -> None:
-    """Muestra el menú principal del sistema."""
     inicializar_bd()
     print("Bienvenido al sistema de reservas Coworking.")
     while True:
@@ -368,7 +332,6 @@ def menu() -> None:
                 break
         else:
             print("Opción no válida.")
-
 
 if __name__ == "__main__":
     menu()
